@@ -7,15 +7,15 @@
 #
 # Purpose: LLM router for Hermes' Mem0 memory provider (fact extraction and
 # ADD/UPDATE/DELETE decisions). Clients call model "mem0":
-#   1. local  : llama-server on the PC, RTX 3090, Qwen3.8 27B Q4_K_M (aux, :8081, thinking off)
+#   1. local  : llama-server on the PC, Qwen4 35B-A3B over 5090 + 3090 (:8080, shared with Hermes main/aux, thinking off per request)
 #   2. cloud  : DeepSeek API direct, deepseek-flash, thinking off (router fallback)
 # On fallback, the memory extraction prompt (conversation turn + existing memories) goes to DeepSeek.
 # The self-hosted Mem0 server (ns mem0) also uses this proxy: model "mem0-embed"
 # routes to TEI in ns mem0 (multilingual-e5-small, 384 dims) for its embedder.
 #
-# Local endpoint reuses the hermes namespace Tailscale egress Service `llama-aux`
+# Local endpoint reuses the hermes namespace Tailscale egress Service `lmstudio`
 # (ExternalName rewritten by the operator to the egress proxy in ns tailscale).
-# ACL: the proxy is tag:agent-vm, which is granted tag:llm-api tcp:8081. No second proxy needed.
+# ACL: the proxy is tag:agent-vm, which is granted tag:llm-api tcp:8080. No second proxy needed.
 #
 # Secrets (sealed, litellm-creds-sealed-secret.yaml in this dir):
 #   litellm-masterkey     key: masterkey    -> PROXY_MASTER_KEY
@@ -56,27 +56,35 @@ spec:
             disable_master_key_return: true
 
           model_list:
-            # Primary: local aux llama-server (RTX 3090). Q4 on purpose, see README / commit msg:
-            # main Q6 on the 5090 is the chat model, single slot; a Mem0 call there would queue
-            # behind the user's turn and evict its cached prompt prefix.
+            # Primary: the PC's llama-server (Qwen4 35B-A3B, one server over 5090 + 3090).
+            # It runs -np 3: Hermes main, Hermes aux and Mem0 each land in their own slot
+            # (prompt-similarity slot pick), so a Mem0 call neither queues behind the user's
+            # turn nor evicts its cached prompt prefix.
             - model_name: mem0
               litellm_params:
-                model: openai/qwen3.8-27b-aux              # = llama-server --alias in start-aux.ps1
-                api_base: http://llama-aux.hermes.svc.cluster.local:8081/v1
+                model: openai/qwen4-35b-a3b                # = llama-server --alias in start-main.ps1
+                api_base: http://lmstudio.hermes.svc.cluster.local:8080/v1
                 api_key: "none"                            # llama-server runs without auth, placeholder, not a secret
+                # Server default is thinking ON (shared with Hermes main). Extraction is short
+                # JSON: switch thinking off per request. enable_thinking, not reasoning_effort:
+                # chat_template_kwargs {"reasoning_effort": "off"} alone is an HTTP 500 on
+                # llama.cpp ("Conflicting thinking settings").
+                extra_body:
+                  chat_template_kwargs:
+                    enable_thinking: false
                 # PC off: the tailnet dial hangs until this fires (litellm.Timeout),
                 # then the router falls back to mem0-cloud. Extraction with thinking off
-                # finishes well inside this on the 3090.
+                # finishes well inside this.
                 timeout: 90
                 num_retries: 0                             # no retry on a dead PC, go straight to fallback
               model_info:
-                max_input_tokens: 64000                    # MUST equal llama-server -c in start-aux.ps1
+                max_input_tokens: 262144                   # MUST equal llama-server -c in start-main.ps1
                 max_output_tokens: 8192
                 # Single-deployment groups are exempt from cooldown by default. An explicit
                 # per-exception policy overrides that (litellm 1.106.4,
                 # router_utils/cooldown_handlers.py): first Timeout cools local down for
                 # cooldown_time, so later Mem0 calls skip the 90 s wait and go to cloud directly.
-                # Connection refused (PC up, aux server not started) fails fast, needs no cooldown.
+                # Connection refused (PC up, llama-server not started) fails fast, needs no cooldown.
                 allowed_fails_policy:
                   TimeoutErrorAllowedFails: 0
                 cooldown_time: 300
