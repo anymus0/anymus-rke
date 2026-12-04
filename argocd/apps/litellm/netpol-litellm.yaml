@@ -8,8 +8,8 @@
 #
 # Egress:
 #   - DNS
-#   - tailscale ns tcp:8081: egress proxy behind hermes/llama-aux (ExternalName),
-#     forwards to the aux llama-server on the PC
+#   - tailscale ns tcp:8080: egress proxy behind hermes/lmstudio (ExternalName),
+#     forwards to the llama-server on the PC
 #   - mem0 ns tcp:8080: TEI embeddings for the mem0-embed route
 #   - outbound 443 for the cloud fallback (api.deepseek.com)
 # No local Postgres/Redis egress, the proxy runs without a database.
@@ -65,14 +65,14 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    # Local aux llama-server via the Tailscale egress proxy (ns tailscale)
+    # Local llama-server via the Tailscale egress proxy (ns tailscale)
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: tailscale
       ports:
         - protocol: TCP
-          port: 8081
+          port: 8080
     # TEI embeddings for the mem0-embed route (ns mem0)
     - to:
         - namespaceSelector:
