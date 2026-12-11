@@ -1,0 +1,5 @@
+# Namespace for ntfy (self-hosted push notification server).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ntfy
