@@ -1,8 +1,10 @@
 # NetworkPolicy for the ntfy server pod.
 #
-# Ingress: only the tailscale ingress proxies (ntfy.<tailnet>.ts.net arrives
-# via pods in namespace `tailscale`). Without the tailscale rule, ts.net
-# traffic is dropped.
+# Ingress: the tailscale ingress proxies (ntfy.<tailnet>.ts.net arrives
+# via pods in namespace `tailscale`) and the hermes pod (namespace
+# `hermes`, app.kubernetes.io/instance=hermes): Hermes cron jobs publish
+# topics (news brief) over the cluster-internal Service DNS. Without the
+# tailscale rule, ts.net traffic is dropped.
 # Egress: DNS, plus outbound 443 for web-push delivery (FCM / Mozilla Push
 # Services) when browser clients subscribe; RFC1918 excepted, same pattern as
 # the litellm/tei policies. The server needs no other outbound access: SQLite
@@ -28,6 +30,20 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: tailscale
+      ports:
+        - protocol: TCP
+          port: 2586
+    # Hermes pod (namespace hermes): Hermes cron jobs publish to topics
+    # (news brief) over the cluster-internal Service DNS, same pattern as
+    # the mem0 netpol's hermes rule. Egress half: hermes-config
+    # deploy/values.yaml networkPolicy.egress -> ns ntfy.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: hermes
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: hermes
       ports:
         - protocol: TCP
           port: 2586
