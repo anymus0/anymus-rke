@@ -29,7 +29,7 @@ spec:
   project: default
   source:
     repoURL: oci://ghcr.io/berriai/litellm-helm
-    targetRevision: "1.106.7"
+    targetRevision: "1.108.30"
     chart: litellm-helm
     helm:
       releaseName: litellm
