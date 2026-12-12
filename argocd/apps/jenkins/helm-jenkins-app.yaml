@@ -198,48 +198,6 @@ spec:
               jobs: |
                 jobs:
                   - script: |
-                      pipelineJob('OPENCLAW-DEPLOY') {
-                        definition {
-                          cpsScm {
-                            scm {
-                              git {
-                                remote {
-                                  url('https://github.com/anymus0/openclaw-config.git')
-                                  credentials('openclaw-config-github-jenkins-creds')
-                                }
-                                branches('*/main')
-                              }
-                            }
-                            scriptPath('jenkins/Jenkinsfile')
-                            lightweight(true)
-                          }
-                        }
-                        triggers {
-                          githubPush()
-                        }
-                      }
-                  - script: |
-                      pipelineJob('HERMES-DEPLOY') {
-                        definition {
-                          cpsScm {
-                            scm {
-                              git {
-                                remote {
-                                  url('https://github.com/anymus0/hermes-config.git')
-                                  credentials('hermes-config-github-jenkins-creds')
-                                }
-                                branches('*/main')
-                              }
-                            }
-                            scriptPath('jenkins/Jenkinsfile')
-                            lightweight(true)
-                          }
-                        }
-                        triggers {
-                          githubPush()
-                        }
-                      }
-                  - script: |
                       pipelineJob('HERMES-CI') {
                         definition {
                           cpsScm {
