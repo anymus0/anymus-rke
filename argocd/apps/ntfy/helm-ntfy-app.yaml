@@ -1,0 +1,55 @@
+# ntfy — self-hosted push notification server (HTTP pub-sub).
+# Chart: community-maintained HelmForge chart (github.com/helmforgedev/charts),
+# NOT maintained by the ntfy developers — see docs.ntfy.sh/install.
+# Pinned to release tag ntfy-v2.0.1 (commit 4b907fd, ntfy v2.38.3, 2026-12-08).
+#
+# Storage: ntfy's SQLite message cache + auth DB are single-writer, so this
+# stays a single-replica Deployment on an RWO Longhorn PVC (2Gi). Do not scale
+# it out. The chart's optional postgresql subchart would lift that limit, but
+# for a tailnet-only personal instance SQLite is the right size. The subchart
+# is not vendored in the chart repo; ArgoCD resolves it from
+# oci://ghcr.io/helmforgedev/helm during dependency build (verified with
+# helm template at this exact tag, same path ArgoCD takes).
+#
+# Exposure: tailnet-only. The chart's own Ingress is disabled; the
+# tailscale-class Ingress lives in ntfy-ingress.yaml (ntfy.<tailnet>.ts.net).
+#
+# Auth: chart default auth-default-access=read-write — every tailnet device
+# can publish/subscribe any topic without an account, which is fine behind
+# the tailnet. No admin user is created; flip ntfy.authDefaultAccess to
+# deny-all and set ntfy.admin.* if that ever changes.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ntfy
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/helmforgedev/charts.git
+    targetRevision: ntfy-v2.0.1
+    path: charts/ntfy
+    helm:
+      releaseName: ntfy
+      valuesObject:
+        # The chart always names resources <release>-<chart>; without this the
+        # Service/PVC would be ntfy-ntfy / ntfy-ntfy-data.
+        fullnameOverride: ntfy
+        ntfy:
+          # Tailnet hostname the apps and web UI use (TLS terminated by Tailscale).
+          baseUrl: https://ntfy.icefish-pickerel.ts.net
+        persistence:
+          enabled: true
+          size: 2Gi
+          storageClass: longhorn
+        ingress:
+          enabled: false          # tailnet Ingress: ntfy-ingress.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ntfy
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
