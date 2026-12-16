@@ -1,0 +1,70 @@
+# VMAlertmanagerConfig: single-channel alert routing to ntfy.
+#
+# Mirrors the FAIR rke pattern (fair-rke-argocd
+# argocd/apps/system/obervability-stack/VictoriaMetrics/alert-configs/):
+# tiered routes over the chart's default VMRules, all pointing at one
+# receiver. The operator appends this route tree under the vmks chart's
+# base config (route -> blackhole) and prefixes receiver names with
+# <namespace>-<name>-, hence the blackhole receiver is defined here too
+# (same as FAIR's configs). Requires
+# alertmanager.spec.disableNamespaceMatcher=true on the vmks release,
+# otherwise the operator forces a namespace=vm matcher on every route.
+#
+# Delivery chain: vmalert -> VMAlertmanager (this config) -> webhook ->
+# alertmanager-ntfy bridge (ns vm) -> ntfy topic (ns ntfy). vmalert itself
+# cannot publish to ntfy directly: it only speaks the Alertmanager
+# notifier API via -notifier.url.
+#
+# group_by drops FAIR's rke2_cluster: anymus vmagent sets no such
+# externalLabel (single-cluster homelab).
+#
+# repeat_interval mirrors FAIR (8760h = one notification per firing
+# episode). With a single channel consider shortening it (e.g. 12h) so a
+# missed notification re-fires while the alert is still active.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAlertmanagerConfig
+metadata:
+  name: ntfy-notifications
+  namespace: vm
+spec:
+  route:
+    receiver: blackhole
+    group_by: ['alertname', 'namespace']
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 8760h
+    routes:
+      # MUST be first: first matching sibling route with continue:false wins.
+      # End-to-end delivery test; fire it via the Alertmanager API, e.g.:
+      #   curl -XPOST http://vmalertmanager-vmks-victoria-metrics-k8s-stack.vm.svc:9093/api/v2/alerts \
+      #     -d '[{"labels":{"alertname":"NtfyWebhookTest","severity":"warning"},"annotations":{"summary":"ntfy delivery test"}}]'
+      - match:
+          - alertname = "NtfyWebhookTest"
+        continue: false
+        receiver: ntfy
+      - match:
+          - alertname =~ "NodeFilesystemSpaceFillingUp|KubeletDown|KubeAPIDown|KubePersistentVolumeFillingUp|KubePersistentVolumeHighUsage"
+          - severity = "critical"
+        continue: false
+        receiver: ntfy
+      - match:
+          - alertname =~ "KubePersistentVolumeFillingUp|KubeNodeNotReady"
+          - severity = "warning"
+        continue: false
+        receiver: ntfy
+      - match:
+          - alertname =~ "KubePodCrashLooping"
+          - severity = "warning"
+        continue: false
+        receiver: ntfy
+      - match:
+          - alertname =~ "ServiceDown"
+          - severity = "critical"
+        continue: false
+        receiver: ntfy
+  receivers:
+    - name: blackhole
+    - name: ntfy
+      webhook_configs:
+        - url: http://alertmanager-ntfy.vm.svc.cluster.local:8000/hook
+          send_resolved: true

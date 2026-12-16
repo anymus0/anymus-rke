@@ -41,6 +41,17 @@ spec:
             disable_prometheus_converter: false
             enable_converter_ownership: true
 
+        # VMAlertmanager base config (chart default) routes everything to
+        # blackhole; the real routing lives in the VMAlertmanagerConfig at
+        # alert-configs/ntfy-notifications.yaml (same namespace, selected
+        # automatically). disableNamespaceMatcher is required there: without
+        # it the operator forces a namespace=vm matcher on every route of a
+        # config in this namespace, so alerts from other namespaces would
+        # never match. FAIR runs the same setting.
+        alertmanager:
+          spec:
+            disableNamespaceMatcher: true
+
         grafana:
           enabled: false
 
