@@ -14,6 +14,10 @@ spec:
     path: charts/immich
     helm:
       releaseName: immich
+      # Chart 0.13.4 values.schema.json $refs the bjw-s common schema over https;
+      # Helm >= 4.3.3 (bundled with ArgoCD v3.6.6, GHSA-93vf-7wpc-3qjq) rejects
+      # external $refs. Drop skipSchemaValidation once immich inlines it.
+      skipSchemaValidation: true
       valuesObject:
         controllers:
           main:
