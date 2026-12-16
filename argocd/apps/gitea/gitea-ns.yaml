@@ -1,0 +1,5 @@
+# Namespace for Gitea (self-hosted git forge, own CNPG Postgres).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitea

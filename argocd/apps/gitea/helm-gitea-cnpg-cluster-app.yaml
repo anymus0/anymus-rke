@@ -1,0 +1,44 @@
+# Gitea's PostgreSQL (CNPG, same pattern as mem0/harbor/immich).
+#
+# The operator generates the credentials Secret `gitea-cnpg-cluster-app`
+# (keys: username, password, host, port, dbname); helm-gitea-app.yaml reads
+# the password from it. No sealed secret is needed for the database.
+# Image: CNPG `standard` flavor, PostgreSQL 17 on Debian trixie; pinned to the
+# same weekly timestamped build tag as the other CNPG clusters.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitea-cnpg-cluster
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: gitea
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+  source:
+    path: charts/cluster
+    repoURL: https://github.com/cloudnative-pg/charts.git
+    targetRevision: 7aa517a05e50cff8df5bfa849e9dc18322dab240
+    helm:
+      releaseName: gitea-cnpg-cluster
+      valuesObject:
+        cluster:
+          imageName: ghcr.io/cloudnative-pg/postgresql:17.11-202611020810-standard-trixie
+          initdb:
+            database: gitea
+            owner: gitea
+            dataChecksums: true
+            encoding: "UTF8"
+          instances: 1
+          resources:
+            requests:
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          storage:
+            storageClass: "longhorn"
+            size: 2Gi
