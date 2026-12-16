@@ -1,0 +1,43 @@
+# Config for the alertmanager-ntfy bridge (ghcr.io/alexbakker/alertmanager-ntfy).
+# Receives Alertmanager webhook payloads (POST /hook) from the vmks
+# VMAlertmanager and publishes one ntfy notification per alert.
+#
+# ntfy server: the anymus-rke ntfy instance (ns ntfy, Service :80 -> pod
+# 2586). No ntfy auth is configured on the server, so the topic below is
+# the secret - keep it unguessable if the server ever becomes reachable
+# beyond the tailnet. Subscribe to this topic in the ntfy app (server:
+# ntfy.icefish-pickerel.ts.net).
+#
+# Changing this file does not roll the pod: bump config-rev in
+# alertmanager-ntfy-deployment.yaml after editing.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-ntfy-config
+  namespace: vm
+  labels:
+    app.kubernetes.io/name: alertmanager-ntfy
+data:
+  config.yml: |
+    http:
+      addr: :8000
+    ntfy:
+      baseurl: http://ntfy.ntfy.svc.cluster.local
+      notification:
+        topic: anymus-rke-alerts
+        # gval expressions over the individual alert (status, labels, ...)
+        priority: |
+          status == "firing" ? "high" : "low"
+        tags:
+          - tag: rotating_light
+            condition: status == "firing"
+          - tag: white_check_mark
+            condition: status == "resolved"
+        templates:
+          # Go templates over the alert (.Status, .Labels, .Annotations,
+          # .GeneratorURL, ...) and the group payload (.Payload.*). Alert
+          # labels are also appended as plain-text ntfy tags automatically.
+          title: |
+            {{ if eq .Status "resolved" }}✅ Resolved: {{ else if eq (index .Labels "severity") "critical" }}🔴 {{ else if eq (index .Labels "severity") "warning" }}🟡 {{ else }}🔵 {{ end }}{{ index .Labels "alertname" }}
+          description: |
+            {{ if index .Annotations "description" }}{{ index .Annotations "description" }}{{ else }}{{ index .Annotations "summary" }}{{ end }}

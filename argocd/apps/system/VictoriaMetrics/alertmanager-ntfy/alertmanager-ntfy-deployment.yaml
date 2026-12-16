@@ -1,0 +1,59 @@
+# alertmanager-ntfy: webhook bridge between the vmks VMAlertmanager and
+# the ntfy server. Raw manifest (single scratch image, no chart needed) -
+# same pattern as the crawl/ workloads.
+#
+# Image: ghcr.io/alexbakker/alertmanager-ntfy 1.2.1 (git tag v1.2.1;
+# image tags carry no 'v' prefix). FROM scratch, static Go binary,
+# listens on :8000, GET /health, POST /hook. The image runs as root;
+# pinned to nobody below (unprivileged port, no runtime writes, so
+# readOnlyRootFilesystem is safe).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager-ntfy
+  namespace: vm
+  labels:
+    app.kubernetes.io/name: alertmanager-ntfy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager-ntfy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alertmanager-ntfy
+      annotations:
+        # ConfigMap changes do not roll the pod. Bump by hand when
+        # alertmanager-ntfy-cm.yaml changes.
+        alertmanager-ntfy/config-rev: "1"
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 65534
+        runAsGroup: 65534
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      containers:
+        - name: alertmanager-ntfy
+          image: ghcr.io/alexbakker/alertmanager-ntfy:1.2.1
+          args: ["-configs", "/etc/alertmanager-ntfy/config.yml"]
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 10
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/alertmanager-ntfy, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: alertmanager-ntfy-config }
