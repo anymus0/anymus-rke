@@ -38,26 +38,26 @@ spec:
       # End-to-end delivery test; fire it via the Alertmanager API, e.g.:
       #   curl -XPOST http://vmalertmanager-vmks-victoria-metrics-k8s-stack.vm.svc:9093/api/v2/alerts \
       #     -d '[{"labels":{"alertname":"NtfyWebhookTest","severity":"warning"},"annotations":{"summary":"ntfy delivery test"}}]'
-      - match:
+      - matchers:
           - alertname = "NtfyWebhookTest"
         continue: false
         receiver: ntfy
-      - match:
+      - matchers:
           - alertname =~ "NodeFilesystemSpaceFillingUp|KubeletDown|KubeAPIDown|KubePersistentVolumeFillingUp|KubePersistentVolumeHighUsage"
           - severity = "critical"
         continue: false
         receiver: ntfy
-      - match:
+      - matchers:
           - alertname =~ "KubePersistentVolumeFillingUp|KubeNodeNotReady"
           - severity = "warning"
         continue: false
         receiver: ntfy
-      - match:
+      - matchers:
           - alertname =~ "KubePodCrashLooping"
           - severity = "warning"
         continue: false
         receiver: ntfy
-      - match:
+      - matchers:
           - alertname =~ "ServiceDown"
           - severity = "critical"
         continue: false
