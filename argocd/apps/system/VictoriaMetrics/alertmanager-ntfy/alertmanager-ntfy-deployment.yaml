@@ -39,7 +39,9 @@ spec:
       containers:
         - name: alertmanager-ntfy
           image: ghcr.io/alexbakker/alertmanager-ntfy:1.2.1
-          args: ["-configs", "/etc/alertmanager-ntfy/config.yml"]
+          # pflag long flags need the double dash: single-dash -configs is
+          # parsed as a shorthand cluster ("unknown shorthand flag: 'c'").
+          args: ["--configs=/etc/alertmanager-ntfy/config.yml"]
           ports:
             - name: http
               containerPort: 8000
