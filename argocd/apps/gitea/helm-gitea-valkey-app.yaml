@@ -1,0 +1,53 @@
+# Gitea's Valkey (cache, session, task queue) — external single-node instance
+# in the same namespace, separate Application like the CNPG Postgres.
+#
+# Chart: official valkey-io/valkey-helm at release tag valkey-1.1.1 (commit
+# a44557d, chart 1.1.1, Valkey 9.2.2). Image pinned explicitly to
+# docker.io/valkey/valkey:9.2.2 (Docker Hub tag verified; chart requires
+# Valkey >= 9.0). Chart source is the `valkey/` subdir of the repo; no
+# dependency build needed (no subcharts).
+#
+# Standalone mode (single Deployment + RWO PVC), not replicated/Sentinel:
+# Gitea's cache/queue/session here is small and the cluster is memory tight.
+# Auth disabled (harbor-redis precedent); access is restricted by
+# netpol-gitea-valkey.yaml to the Gitea pod in this namespace.
+#
+# Storage: 1Gi Longhorn RWO PVC. Resources 64Mi request / 256Mi limit.
+# Chart's own NetworkPolicy disabled — netpol-gitea-valkey.yaml is the policy.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitea-valkey
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/valkey-io/valkey-helm.git
+    targetRevision: valkey-1.1.1
+    path: valkey
+    helm:
+      releaseName: gitea-valkey
+      valuesObject:
+        fullnameOverride: gitea-valkey
+        image:
+          tag: "9.2.2"
+        persistence:
+          enabled: true
+          size: 1Gi
+          storageClass: longhorn
+        resources:
+          requests:
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        networkPolicy:
+          enabled: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gitea
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

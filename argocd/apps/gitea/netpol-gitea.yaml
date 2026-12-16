@@ -1,0 +1,74 @@
+# NetworkPolicy for the Gitea pod.
+#
+# Ingress: the tailscale ingress proxies (gitea.icefish-pickerel.ts.net arrives
+# via pods in namespace `tailscale`) -> container port 3000. Without the
+# tailscale rule, ts.net traffic is dropped. The Hermes pod (namespace
+# `hermes`, app.kubernetes.io/instance=hermes) also reaches Gitea directly
+# in-cluster on :3000 (same pattern as mem0/ntfy); egress half lives in
+# hermes-config deploy/values.yaml -> ns gitea, both halves must land together.
+# Egress: DNS, the CNPG Postgres pod (:5432, same namespace) and the external
+# Valkey pod (:6379, same namespace). No outbound 443: webhooks, git mirrors,
+# Gitea Actions runners and SMTP are not enabled yet — add an
+# RFC1918-excepted 443 rule when they are.
+# Ports are pod ports (post-DNAT): the Service maps 3000 -> 3000, SSH is not
+# exposed in the policy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gitea-netpol
+  namespace: gitea
+spec:
+  podSelector:
+    matchLabels:
+      # chart labels pods app.kubernetes.io/instance=<releaseName>
+      app.kubernetes.io/instance: gitea
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Tailscale ingress proxies -> Gitea HTTP :3000 (gitea.icefish-pickerel.ts.net)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+      ports:
+        - protocol: TCP
+          port: 3000
+    # Hermes pod (namespace hermes): direct in-cluster access (git over HTTP
+    # / API) at gitea-http.gitea.svc.cluster.local:3000. Egress half:
+    # hermes-config deploy/values.yaml networkPolicy.egress -> ns gitea.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: hermes
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: hermes
+      ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    # DNS
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # CNPG Postgres (database gitea)
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: gitea-cnpg-cluster
+      ports:
+        - protocol: TCP
+          port: 5432
+    # External Valkey (cache/session/queue, helm-gitea-valkey-app.yaml)
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: gitea-valkey
+      ports:
+        - protocol: TCP
+          port: 6379

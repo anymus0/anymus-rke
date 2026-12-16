@@ -1,0 +1,141 @@
+# Gitea — self-hosted Git forge (web UI, HTTP API, git over SSH/HTTP).
+# Chart: gitea/helm-gitea at release tag v12.7.0 (commit 7747a00, appVersion
+# 1.27.0; image docker.gitea.com/gitea:1.27.0-rootless). The chart is the repo
+# root, and its postgresql/postgresql-ha/valkey/valkey-cluster bitnami
+# dependencies resolve from oci://registry-1.docker.io/bitnamicharts during
+# ArgoCD's dependency build (verified with helm template at this exact tag).
+# All four subcharts are explicitly disabled: the chart defaults postgresql-ha
+# and valkey-cluster to enabled.
+#
+# Database: the CNPG cluster gitea-cnpg-cluster in this namespace
+# (helm-gitea-cnpg-cluster-app.yaml), single instance like harbor's. The
+# operator generates the credentials Secret `gitea-cnpg-cluster-app` (keys
+# username, password, host, port, dbname); the password is injected as
+# GITEA__DATABASE__PASSWD via deployment.env so it never lands in git or in
+# the rendered inline-config Secret. HOST/NAME/USER are non-secret values.
+#
+# Cache/queue/session: external Valkey in this namespace
+# (helm-gitea-valkey-app.yaml, official valkey-io/valkey-helm chart), not the
+# chart's bundled valkey subcharts. Auth is disabled on Valkey (same pattern
+# as harbor's redis); the netpol restricts :6379 to the Gitea pod. Gitea's
+# cache/queue/session point at Service gitea-valkey:6379/0.
+#
+# Storage: single replica (SQLite is not used; the PVC holds git repositories,
+# attachments, LFS and the generated app.ini with its internal secrets) on a
+# RWO Longhorn PVC (10Gi). Do not scale out with RWO storage.
+#
+# Exposure: tailnet-only over HTTPS. The chart's own Ingress is disabled; the
+# tailscale class Ingress lives in gitea-ingress.yaml (tls.hosts [gitea] ->
+# Tailscale terminates TLS with an automatic cert at
+# https://gitea.icefish-pickerel.ts.net). SSH (:2222 rootless) is only
+# reachable cluster-internally via Service gitea-ssh — no tailnet SSH route
+# yet. The Hermes pod (ns hermes) reaches Gitea directly in-cluster at
+# http://gitea-http.gitea.svc.cluster.local:3000 (netpol-gitea.yaml ingress
+# rule; egress half in hermes-config deploy/values.yaml).
+#
+# Auth: admin username/password come from sealed secret gitea-admin-secret
+# (keys username, password; NOT committed — sealing needs the cluster's public
+# key). Create it before merging, on a machine with cluster access:
+#
+#   kubectl create secret generic gitea-admin-secret -n gitea \
+#     --from-literal=username=gitea_admin \
+#     --from-literal=password="$(openssl rand -base64 24)" \
+#     --dry-run=client -o yaml \
+#   | kubeseal --controller-name sealed-secrets --controller-namespace kubeseal -o yaml \
+#   > argocd/apps/gitea/gitea-admin-sealed-secret.yaml
+#
+# passwordMode stays at the chart default keepUpdated, so the admin password
+# tracks the Secret on every restart. Self-registration is disabled.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitea
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://gitea.com/gitea/helm-gitea.git
+    targetRevision: v12.7.0
+    path: "."
+    helm:
+      releaseName: gitea
+      valuesObject:
+        fullnameOverride: gitea
+        # Gitea resources only; the bitnami subcharts are not used.
+        postgresql:
+          enabled: false
+        postgresql-ha:
+          enabled: false
+        valkey:
+          enabled: false
+        valkey-cluster:
+          enabled: false
+        ingress:
+          enabled: false          # tailnet Ingress: gitea-ingress.yaml
+        test:
+          enabled: false
+        persistence:
+          enabled: true
+          claimName: gitea-data
+          size: 10Gi
+          storageClass: longhorn
+        service:
+          # Chart defaults clusterIP: None (headless); plain ClusterIP lets the
+          # tailscale ingress defaultBackend resolve the service.
+          http:
+            clusterIP: ""
+          ssh:
+            clusterIP: ""
+        resources:
+          requests:
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        gitea:
+          admin:
+            existingSecret: gitea-admin-secret
+            email: balazsnyirfa@gmail.com
+          config:
+            database:
+              DB_TYPE: postgres
+              HOST: gitea-cnpg-cluster-rw.gitea.svc.cluster.local:5432
+              NAME: gitea
+              USER: gitea
+            server:
+              DOMAIN: gitea.icefish-pickerel.ts.net
+              ROOT_URL: https://gitea.icefish-pickerel.ts.net
+              # Set explicitly: the Service template reads this value for
+              # targetPort; the chart default only injects it into app.ini.
+              HTTP_PORT: 3000
+            service:
+              DISABLE_REGISTRATION: true
+            # External Valkey (helm-gitea-valkey-app.yaml), no auth. The
+            # chart only auto-fills these when its bundled valkey subcharts
+            # are enabled, so set all three explicitly.
+            cache:
+              ADAPTER: redis
+              HOST: "redis://gitea-valkey.gitea.svc.cluster.local:6379/0?pool_size=100&idle_timeout=180s&"
+            queue:
+              TYPE: redis
+              CONN_STR: "redis://gitea-valkey.gitea.svc.cluster.local:6379/0?pool_size=100&idle_timeout=180s&"
+            session:
+              PROVIDER: redis
+              PROVIDER_CONFIG: "redis://gitea-valkey.gitea.svc.cluster.local:6379/0?pool_size=100&idle_timeout=180s&"
+        deployment:
+          env:
+            # CNPG-generated Secret: keep the DB password out of git and out
+            # of the chart-rendered inline-config Secret.
+            - name: GITEA__DATABASE__PASSWD
+              valueFrom:
+                secretKeyRef:
+                  name: gitea-cnpg-cluster-app
+                  key: password
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gitea
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
