@@ -1,0 +1,35 @@
+# NetworkPolicy for the Gitea Valkey pod (cache/session/queue).
+#
+# Ingress: only the Gitea pod in this namespace (:6379). Auth is disabled on
+# Valkey, so this policy is the access boundary — harbor-redis precedent.
+# Egress: DNS only.
+# Ports are pod ports (post-DNAT): Service gitea-valkey 6379 -> container 6379.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gitea-valkey-netpol
+  namespace: gitea
+spec:
+  podSelector:
+    matchLabels:
+      # chart labels pods app.kubernetes.io/instance=<releaseName>
+      app.kubernetes.io/instance: gitea-valkey
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: gitea
+      ports:
+        - protocol: TCP
+          port: 6379
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

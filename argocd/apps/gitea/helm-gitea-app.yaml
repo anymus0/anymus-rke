@@ -8,20 +8,30 @@
 # and valkey-cluster to enabled.
 #
 # Database: the CNPG cluster gitea-cnpg-cluster in this namespace
-# (helm-gitea-cnpg-cluster-app.yaml). The operator generates the credentials
-# Secret `gitea-cnpg-cluster-app` (keys username, password, host, port,
-# dbname); the password is injected as GITEA__DATABASE__PASSWD via
-# deployment.env so it never lands in git or in the rendered inline-config
-# Secret. HOST/NAME/USER are non-secret values below.
+# (helm-gitea-cnpg-cluster-app.yaml), single instance like harbor's. The
+# operator generates the credentials Secret `gitea-cnpg-cluster-app` (keys
+# username, password, host, port, dbname); the password is injected as
+# GITEA__DATABASE__PASSWD via deployment.env so it never lands in git or in
+# the rendered inline-config Secret. HOST/NAME/USER are non-secret values.
+#
+# Cache/queue/session: external Valkey in this namespace
+# (helm-gitea-valkey-app.yaml, official valkey-io/valkey-helm chart), not the
+# chart's bundled valkey subcharts. Auth is disabled on Valkey (same pattern
+# as harbor's redis); the netpol restricts :6379 to the Gitea pod. Gitea's
+# cache/queue/session point at Service gitea-valkey:6379/0.
 #
 # Storage: single replica (SQLite is not used; the PVC holds git repositories,
 # attachments, LFS and the generated app.ini with its internal secrets) on a
 # RWO Longhorn PVC (10Gi). Do not scale out with RWO storage.
 #
-# Exposure: tailnet-only. The chart's own Ingress is disabled; the tailscale
-# class Ingress lives in gitea-ingress.yaml (gitea.icefish-pickerel.ts.net).
-# SSH (:2222 rootless) is only reachable cluster-internally via Service
-# gitea-ssh — no tailnet SSH route yet.
+# Exposure: tailnet-only over HTTPS. The chart's own Ingress is disabled; the
+# tailscale class Ingress lives in gitea-ingress.yaml (tls.hosts [gitea] ->
+# Tailscale terminates TLS with an automatic cert at
+# https://gitea.icefish-pickerel.ts.net). SSH (:2222 rootless) is only
+# reachable cluster-internally via Service gitea-ssh — no tailnet SSH route
+# yet. The Hermes pod (ns hermes) reaches Gitea directly in-cluster at
+# http://gitea-http.gitea.svc.cluster.local:3000 (netpol-gitea.yaml ingress
+# rule; egress half in hermes-config deploy/values.yaml).
 #
 # Auth: admin username/password come from sealed secret gitea-admin-secret
 # (keys username, password; NOT committed — sealing needs the cluster's public
@@ -99,6 +109,18 @@ spec:
               HTTP_PORT: 3000
             service:
               DISABLE_REGISTRATION: true
+            # External Valkey (helm-gitea-valkey-app.yaml), no auth. The
+            # chart only auto-fills these when its bundled valkey subcharts
+            # are enabled, so set all three explicitly.
+            cache:
+              ADAPTER: redis
+              HOST: "redis://gitea-valkey.gitea.svc.cluster.local:6379/0?pool_size=100&idle_timeout=180s&"
+            queue:
+              TYPE: redis
+              CONN_STR: "redis://gitea-valkey.gitea.svc.cluster.local:6379/0?pool_size=100&idle_timeout=180s&"
+            session:
+              PROVIDER: redis
+              PROVIDER_CONFIG: "redis://gitea-valkey.gitea.svc.cluster.local:6379/0?pool_size=100&idle_timeout=180s&"
         deployment:
           env:
             # CNPG-generated Secret: keep the DB password out of git and out
