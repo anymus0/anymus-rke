@@ -5,12 +5,18 @@
 # Without a database: no virtual keys, no spend tracking, no UI persistence.
 # Auth is the master key alone, model config lives in this valuesObject.
 #
-# Purpose: LLM router for Hermes' Mem0 memory provider (fact extraction and
-# ADD/UPDATE/DELETE decisions). Clients call model "mem0":
+# Purpose: LLM router with a local-first chain. Clients call model "mem0"
 #   1. local  : llama-server on the PC, Qwen4 35B-A3B over 5090 + 3090 (:8080, shared with Hermes main/aux, thinking off per request)
-#   2. cloud  : DeepSeek API direct, deepseek-flash, thinking off (router fallback)
-# On fallback, the memory extraction prompt (conversation turn + existing memories) goes to DeepSeek.
-# The self-hosted Mem0 server (ns mem0) also uses this proxy: model "mem0-embed"
+#   2. cloud  : OpenRouter "qwen-cloud", same weights as local, router fallback
+#   3. cloud  : DeepSeek API direct, deepseek-flash, thinking off (final rung)
+# Consumers:
+#   - self-hosted Mem0 server (ns mem0): fact extraction + ADD/UPDATE/DELETE decisions
+#   - Hermes cron fleet: cron.model "mem0" via provider custom:litellm (hermes-config)
+#   - Hermes aux fallback chains: model "qwen-cloud" (the OpenRouter leg only - aux
+#     primary is the local llama-server directly, so the chain never re-dials a dead PC)
+# "qwen-cloud" is also callable on its own: Qwen4 35B-A3B via OpenRouter with
+# provider pinning (see the entry below). The self-hosted Mem0 server (ns mem0)
+# also uses this proxy: model "mem0-embed"
 # routes to TEI in ns mem0 (multilingual-e5-small, 384 dims) for its embedder.
 #
 # Local endpoint reuses the hermes namespace Tailscale egress Service `lmstudio`
@@ -20,6 +26,7 @@
 # Secrets (sealed, litellm-creds-sealed-secret.yaml in this dir):
 #   litellm-masterkey     key: masterkey    -> PROXY_MASTER_KEY
 #   litellm-provider-keys key: DEEPSEEK_API_KEY -> DeepSeek API key (separate key from Hermes main)
+#   litellm-provider-keys key: OPENROUTER_API_KEY -> OpenRouter key for the qwen-cloud leg
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -73,8 +80,8 @@ spec:
                   chat_template_kwargs:
                     enable_thinking: false
                 # PC off: the tailnet dial hangs until this fires (litellm.Timeout),
-                # then the router falls back to mem0-cloud. Extraction with thinking off
-                # finishes well inside this.
+                # then the router falls back to qwen-cloud (and, on its failure,
+                # mem0-cloud). Extraction with thinking off finishes well inside this.
                 timeout: 90
                 num_retries: 0                             # no retry on a dead PC, go straight to fallback
               model_info:
@@ -91,9 +98,36 @@ spec:
                 input_cost_per_token: 0
                 output_cost_per_token: 0
 
-            # Fallback: DeepSeek API direct. deepseek-flash = DeepSeek-V4.1-Flash-1017
+            # Cloud rung 1: the same weights as the local route, via OpenRouter.
+            # Provider pinning rides the request-level `provider` object in extra_body
+            # (verified passthrough on the pinned litellm 1.108.30 - extra_body from
+            # litellm_params lands as the top-level body field):
+            #   sort: price            -> cheapest healthy host first, retries walk down
+            #   require_parameters     -> only hosts that support everything the request
+            #                             sends (tools, structured outputs) - the
+            #                             "cheapest of the best quality" gate
+            #   allow_fallbacks: true  -> keep OpenRouter's own cross-provider rescue
+            # Verified live endpoints (Dec 2026): Venice $0.020/$0.150, Darkbloom
+            # $0.024/$0.144 per M in/out, 100% uptime (30m/1d). Recheck monthly.
+            - model_name: qwen-cloud
+              litellm_params:
+                model: openrouter/qwen/qwen4-35b-a3b
+                api_key: os.environ/OPENROUTER_API_KEY
+                timeout: 120
+                extra_body:
+                  provider:
+                    sort: price
+                    require_parameters: true
+                    allow_fallbacks: true
+              model_info:
+                max_input_tokens: 1048576          # endpoint ctx (Venice caps at 500K)
+                max_output_tokens: 8192
+                input_cost_per_token: 0.000000024
+                output_cost_per_token: 0.00000015
+
+            # Final rung: DeepSeek API direct. deepseek-flash = DeepSeek-V4.1-Flash-1017
             # (legacy name deepseek-v4-flash is served by the same model). Known to the
-            # pinned litellm 1.106.4 model map, incl. cache-read pricing.
+            # pinned litellm 1.108.30 model map, incl. cache-read pricing.
             - model_name: mem0-cloud
               litellm_params:
                 model: deepseek/deepseek-flash
@@ -121,7 +155,7 @@ spec:
 
           router_settings:
             fallbacks:
-              - mem0: ["mem0-cloud"]
+              - mem0: ["qwen-cloud", "mem0-cloud"]
 
   destination:
     server: https://kubernetes.default.svc
