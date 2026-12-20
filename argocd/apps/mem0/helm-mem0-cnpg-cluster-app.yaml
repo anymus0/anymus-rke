@@ -25,7 +25,7 @@ spec:
   source:
     path: charts/cluster
     repoURL: https://github.com/cloudnative-pg/charts.git
-    targetRevision: 7aa517a05e50cff8df5bfa849e9dc18322dab240
+    targetRevision: 39b3484e311a778db40fbebecfd0017c553fc3e2
     helm:
       releaseName: mem0-cnpg-cluster
       valuesObject:
