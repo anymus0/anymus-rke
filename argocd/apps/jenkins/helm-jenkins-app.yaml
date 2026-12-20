@@ -17,7 +17,7 @@ spec:
   source:
     path: charts/jenkins
     repoURL: https://github.com/jenkinsci/helm-charts.git
-    targetRevision: ba0edd5b0076fe22cd6627a9f60dffdad9d6a538
+    targetRevision: 4e01f42882a3abe9e9b44240c8f9c748426f3e8b
     helm:
       releaseName: jenkins
       valuesObject:
