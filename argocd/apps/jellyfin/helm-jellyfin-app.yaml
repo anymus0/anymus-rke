@@ -15,7 +15,7 @@ spec:
   source:
     path: charts/jellyfin
     repoURL: https://github.com/jellyfin/jellyfin-helm.git
-    targetRevision: 1bf4aa842ddf0b2dba8403aa72532b543f42489c
+    targetRevision: 7d09199d9b9f946862f2815c29a44fc0c013446a
     helm:
       releaseName: jellyfin
       valuesObject:
@@ -25,7 +25,7 @@ spec:
           # -- Container image repository for Jellyfin.
           repository: docker.io/jellyfin/jellyfin
           # -- Jellyfin container image tag. Leave empty to automatically use the Chart's app version.
-          tag: "12.2"
+          tag: ""
           # -- Image pull policy (Always, IfNotPresent, or Never).
           pullPolicy: IfNotPresent
         persistence:
