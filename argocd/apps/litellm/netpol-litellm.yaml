@@ -1,17 +1,18 @@
-# NetworkPolicy for the stateless LiteLLM proxy (Mem0 router).
+# NetworkPolicy for the stateless LiteLLM proxy (mem0/cron chains).
 #
 # Ingress: only the hermes pod (release `hermes` in namespace `hermes`, the
-# Mem0 client), the mem0-server pod (namespace `mem0`, the self-hosted Mem0
+# Mem0/cron client), the mem0-server pod (namespace `mem0`, the self-hosted Mem0
 # API) and the tailscale ingress proxies (tailnet traffic for
 # litellm.<cluster>.ts.net arrives via pods in namespace `tailscale`) may
 # call the proxy. Without the tailscale rule, ts.net traffic is dropped.
 #
 # Egress:
 #   - DNS
-#   - tailscale ns tcp:8080: egress proxy behind hermes/lmstudio (ExternalName),
-#     forwards to the llama-server on the PC
+#   - tailscale ns tcp:8080 and tcp:8081: egress proxy behind hermes/lmstudio
+#     (ExternalName), forwards to the two llama-servers on the PC
+#     (:8080 = RTX 5090 / cron, :8081 = RTX 3090 / mem0 + aux)
 #   - mem0 ns tcp:8080: TEI embeddings for the mem0-embed route
-#   - outbound 443 for the cloud fallback (api.deepseek.com)
+#   - outbound 443 for the cloud fallback (api.deepseek.com, openrouter.ai)
 # No local Postgres/Redis egress, the proxy runs without a database.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -65,7 +66,7 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    # Local llama-server via the Tailscale egress proxy (ns tailscale)
+    # Local llama-servers via the Tailscale egress proxy (ns tailscale)
     - to:
         - namespaceSelector:
             matchLabels:
@@ -73,6 +74,8 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+        - protocol: TCP
+          port: 8081
     # TEI embeddings for the mem0-embed route (ns mem0)
     - to:
         - namespaceSelector:
