@@ -19,7 +19,7 @@ spec:
     helm:
       releaseName: jellyfin
       valuesObject:
-        replicaCount: 0
+        replicaCount: 1
         image:
           # -- Container image repository for Jellyfin.
           repository: docker.io/jellyfin/jellyfin
