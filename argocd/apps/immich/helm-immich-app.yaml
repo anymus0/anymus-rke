@@ -10,7 +10,7 @@ spec:
     namespace: cloud
   source:
     repoURL: https://github.com/immich-app/immich-charts.git
-    targetRevision: 574bafe27c21d5314f8b5256933595e5d3c0494c
+    targetRevision: 3fb1c669ae279f092394442880f5040042abf74f
     path: charts/immich
     helm:
       releaseName: immich
@@ -24,7 +24,7 @@ spec:
             containers:
               main:
                 image:
-                  tag: v3.4.3
+                  tag: v4.0.0
                 env:
                   DB_HOSTNAME:
                     valueFrom:
