@@ -20,7 +20,7 @@ spec:
       releaseName: immich-cnpg-cluster
       valuesObject:
         cluster:
-          imageName: ghcr.io/tensorchord/cloudnative-vectorchord:16-0.3.0
+          imageName: ghcr.io/tensorchord/cloudnative-vectorchord:16.15-1.1.1
           initdb:
             database: immich
             postInitApplicationSQL:
