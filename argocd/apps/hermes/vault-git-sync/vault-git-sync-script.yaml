@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vault-git-sync-script
+  namespace: hermes
+data:
+  sync.sh: |
+    #!/bin/sh
+    # Sync /vault (read-only mount) into gitea_admin/vault. Excludes mirror
+    # .stignore: Syncthing state, Obsidian device-local state, workstation
+    # .git, junk and sync-conflict files never leave the cluster.
+    set -eu
+    : "${GITEA_TOKEN:?GITEA_TOKEN not set}"
+    REPO_URL="https://gitea-http.gitea.svc.cluster.local:3000/gitea_admin/vault.git"
+    AUTH="Authorization: token $GITEA_TOKEN"
+    git -c http.extraHeader="$AUTH" clone "$REPO_URL" /work
+    cd /work
+    BRANCH=$(git ls-remote --symref origin HEAD 2>/dev/null | awk '/^ref:/ {print $2; exit}' | sed 's#^refs/heads/##')
+    [ -n "$BRANCH" ] || BRANCH=main
+    if git rev-parse --verify HEAD >/dev/null 2>&1; then
+      git checkout "$BRANCH" >/dev/null
+    else
+      git checkout -b "$BRANCH"
+    fi
+    git config user.name "gitea_admin"
+    git config user.email "gitea_admin@gitea.local"
+    # Replace the worktree with the live vault, then commit any delta.
+    find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +
+    tar --exclude='./.git' \
+        --exclude='./.stfolder' \
+        --exclude='./.stversions' \
+        --exclude='./.trash' \
+        --exclude='./.claude' \
+        --exclude='./.DS_Store' \
+        --exclude='./Thumbs.db' \
+        --exclude='./desktop.ini' \
+        --exclude='./.obsidian/*.json' \
+        --exclude='./.obsidian/plugins/*/data.json' \
+        --exclude='*.sync-conflict-*' \
+        -C /vault -cf - . | tar -C /work -xf -
+    git add -A
+    if git diff --cached --quiet; then
+      echo "vault-git-sync: no changes"
+      exit 0
+    fi
+    git commit -m "vault sync: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+    git -c http.extraHeader="$AUTH" push origin "HEAD:$BRANCH"
+    echo "vault-git-sync: pushed to $BRANCH"

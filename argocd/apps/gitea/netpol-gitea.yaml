@@ -47,6 +47,19 @@ spec:
       ports:
         - protocol: TCP
           port: 3000
+    # Vault git-sync CronJob pod (namespace hermes, instance vault-git-sync):
+    # pushes vault commits to gitea_admin/vault every 5 minutes. No hermes
+    # chart egress leg -- that policy selects only instance: hermes.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: hermes
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: vault-git-sync
+      ports:
+        - protocol: TCP
+          port: 3000
   egress:
     # DNS
     - to:
