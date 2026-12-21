@@ -11,7 +11,7 @@ data:
     # .git, junk and sync-conflict files never leave the cluster.
     set -eu
     : "${GITEA_TOKEN:?GITEA_TOKEN not set}"
-    REPO_URL="https://gitea-http.gitea.svc.cluster.local:3000/gitea_admin/vault.git"
+    REPO_URL="http://gitea-http.gitea.svc.cluster.local:3000/gitea_admin/vault.git"
     AUTH="Authorization: token $GITEA_TOKEN"
     git -c http.extraHeader="$AUTH" clone "$REPO_URL" /work
     cd /work
