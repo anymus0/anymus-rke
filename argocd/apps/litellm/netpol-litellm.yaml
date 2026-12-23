@@ -12,7 +12,7 @@
 #     (ExternalName), forwards to the two llama-servers on the PC
 #     (:8080 = RTX 5090 / cron, :8081 = RTX 3090 / mem0 + aux)
 #   - mem0 ns tcp:8080: TEI embeddings for the mem0-embed route
-#   - outbound 443 for the cloud fallback (api.deepseek.com, openrouter.ai)
+#   - outbound 443 for the cloud fallback (openrouter.ai)
 # No local Postgres/Redis egress, the proxy runs without a database.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
