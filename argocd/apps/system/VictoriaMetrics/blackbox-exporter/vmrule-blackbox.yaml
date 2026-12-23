@@ -1,0 +1,44 @@
+---
+# Paging rules for the blackbox probes (see blackbox-exporter.yaml).
+# severity: critical + the alertname regex in
+# ../alert-configs/ntfy-notifications.yaml route these to the ntfy receiver.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: blackbox-probe-alerts
+  namespace: vm
+  argocd.argoproj.io/sync-wave: "-1"
+spec:
+  groups:
+    - name: blackbox-probes
+      interval: 30s
+      rules:
+        - alert: BlackboxProbeFailed
+          # A probed endpoint answered with a status outside the module's
+          # valid_status_codes, or failed at DNS/TCP level, for 3
+          # consecutive minutes (~6 failed probes at 30s interval).
+          # Caveat: if the scrape itself times out there is no series at all
+          # and this rule stays silent; that case is only covered by
+          # BlackboxExporterDown below when every exporter instance is
+          # affected.
+          expr: probe_success == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Availability probe failed: {{ $labels.instance }}"
+            description: >-
+              Blackbox probe of {{ $labels.instance }} (job {{ $labels.job }}) has
+              returned probe_success == 0 for 3 minutes.
+        - alert: BlackboxExporterDown
+          # The prober itself is down: internal availability monitoring is
+          # degraded or gone. Fires per exporter instance.
+          expr: up{job="blackbox-exporter"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Blackbox exporter instance down"
+            description: >-
+              Blackbox exporter {{ $labels.instance }} has been unscrapeable
+              for 5 minutes - internal availability alerts are degraded.

@@ -60,6 +60,18 @@ spec:
       ports:
         - protocol: TCP
           port: 3000
+    # Blackbox exporter (namespace vm): internal probe of gitea-http
+    # Service DNS (blackbox-internal VMProbe).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vm
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: blackbox-exporter
+      ports:
+        - protocol: TCP
+          port: 3000
   egress:
     # DNS
     - to:

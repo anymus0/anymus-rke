@@ -1,0 +1,43 @@
+---
+# Internal availability probes: every backend Service of the tailscale-class
+# Ingresses, probed over cluster-internal DNS (plain http, Service port).
+# One target per Ingress backend (harbor-core and harbor-portal, mem0-dashboard
+# and mem0-server are separate backends). The BlackboxProbeFailed VMRule pages
+# on probe_success == 0 for 3m, routed to ntfy via
+# ../alert-configs/ntfy-notifications.yaml.
+#
+# Paths: `/` except where the workload's own readiness probe exposes a
+# cheaper unauthenticated health endpoint (crw /health, mem0-dashboard
+# /api/health, mem0-server /auth/setup-status). harbor-core is probed at
+# /v2/ (registry API, 401 unauthenticated) in vmprobe-authwall.yaml - its `/`
+# answers 404 by design.
+#
+# Status codes were not verified live (sandbox has no cluster API): after
+# merge, check probe_http_status_code per instance and move any 401/403
+# answerer into vmprobe-authwall.yaml (http_2xx_401_403).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: blackbox-internal
+  namespace: vm
+spec:
+  jobName: blackbox-internal
+  interval: 30s
+  module: http_2xx
+  vmProberSpec:
+    # host:port only - the operator defaults scheme http and path /probe
+    url: blackbox-exporter.vm.svc:9115
+  targets:
+    static:
+      targets:
+        - http://searxng.crawl.svc.cluster.local:80/
+        - http://crw.crawl.svc.cluster.local:80/health
+        - http://gitea-http.gitea.svc.cluster.local:3000/
+        - http://harbor-portal.harbor.svc.cluster.local:80/
+        - http://immich-server.cloud.svc.cluster.local:2283/
+        - http://litellm.litellm.svc.cluster.local:4000/
+        - http://mem0-dashboard.mem0.svc.cluster.local:3000/api/health
+        - http://mem0-server.mem0.svc.cluster.local:8000/auth/setup-status
+        - http://ntfy.ntfy.svc.cluster.local:80/
+        - http://argocd-server.argocd.svc.cluster.local:80/
+        - http://grafana.grafana.svc.cluster.local:80/
