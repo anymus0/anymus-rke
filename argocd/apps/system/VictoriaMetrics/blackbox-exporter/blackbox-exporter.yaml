@@ -1,0 +1,176 @@
+# Blackbox exporter for internal availability probing (in-cluster only).
+#
+# Mirrors fair-trke argocd/apps/system/obervability-stack/blackbox-exporter/,
+# but targets are cluster-internal Service DNS
+# (http://<svc>.<ns>.svc.cluster.local:<port>) derived from the tailscale-class
+# Ingresses, not public/tailnet hostnames. One stateless exporter probes many
+# targets: the target list lives in the VMProbe CRs (vmprobe-internal.yaml,
+# vmprobe-authwall.yaml), not here. The exporter's own /metrics is scraped by
+# vmagent via the VMServiceScrape at the bottom, so the
+# BlackboxExporterDown rule can alert on the prober itself dying.
+#
+# Deployed in namespace `vm` together with the VictoriaMetrics stack.
+# No NetworkPolicy selects pods in ns `vm`, so exporter egress is unrestricted;
+# the target side is handled per-app (see the netpol-* files extended for the
+# blackbox-exporter pods; apps without a netpol need none).
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blackbox-exporter
+  namespace: vm
+data:
+  blackbox.yaml: |
+    modules:
+      # Plain availability probe. Redirects are NOT followed: a 301/302
+      # already proves the path (Service -> pod) is alive.
+      http_2xx:
+        prober: http
+        http:
+          preferred_ip_protocol: ip4
+          valid_status_codes:
+            - 200
+            - 301
+            - 302
+      # Same, plus 401/403: auth-walled backends answer unauthenticated
+      # probes with 401 or 403 - that IS the healthy state, the probe
+      # cannot authenticate. Used by vmprobe-authwall.yaml.
+      http_2xx_401_403:
+        prober: http
+        http:
+          preferred_ip_protocol: ip4
+          valid_status_codes:
+            - 200
+            - 301
+            - 302
+            - 401
+            - 403
+    # Module timeouts are left at the blackbox default (5s), which stays
+    # under vmagent's default scrape timeout (10s). Required: a probe
+    # abandoned by the scrape timeout produces NO series, and
+    # `probe_success == 0` does not fire on missing series.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blackbox-exporter
+  namespace: vm
+  labels:
+    app.kubernetes.io/name: blackbox-exporter
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 2
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: blackbox-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: blackbox-exporter
+    spec:
+      # The prom/blackbox-exporter image is busybox-based and ships no USER
+      # directive, so pin the uid explicitly. The exporter needs no writable
+      # filesystem and no capabilities (HTTP probing only, no ICMP).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: blackbox-exporter
+      containers:
+        - name: blackbox-exporter
+          image: docker.io/prom/blackbox-exporter:v0.30.0
+          args:
+            - --config.file=/etc/blackbox_exporter/blackbox.yaml
+          ports:
+            - name: http-metrics
+              containerPort: 9115
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http-metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http-metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/blackbox_exporter
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: blackbox-exporter
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blackbox-exporter
+  namespace: vm
+  labels:
+    app.kubernetes.io/name: blackbox-exporter
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: blackbox-exporter
+  ports:
+    - name: http-metrics
+      port: 9115
+      targetPort: http-metrics
+      protocol: TCP
+---
+# Scrapes the exporter's own /metrics so BlackboxExporterDown has series to
+# match on.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: blackbox-exporter
+  namespace: vm
+spec:
+  # NOTE: VMServiceScrape has no jobName field (the operator webhook
+  # strict-parses the spec and rejects unknown fields). The scraped
+  # series get their job label from the operator's default relabel:
+  # job = <Service name> = "blackbox-exporter", which is what
+  # vmrule-blackbox.yaml (BlackboxExporterDown) matches on. If the
+  # Service is ever renamed, update the VMRule expr accordingly.
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: blackbox-exporter
+  namespaceSelector:
+    matchNames:
+      - vm
+  endpoints:
+    - port: http-metrics
+      path: /metrics
+      interval: 30s

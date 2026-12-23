@@ -19,6 +19,18 @@ spec:
       ports:
         - { protocol: TCP, port: 8080 }   # searxng
         - { protocol: TCP, port: 3000 }   # crw
+    # Blackbox exporter (namespace vm): internal probes of searxng/crw
+    # Service DNS (blackbox-internal VMProbe).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vm
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: blackbox-exporter
+      ports:
+        - { protocol: TCP, port: 8080 }   # searxng
+        - { protocol: TCP, port: 3000 }   # crw
   egress:
     - to:
         - namespaceSelector: {}

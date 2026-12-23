@@ -42,6 +42,13 @@ spec:
           - alertname = "NtfyWebhookTest"
         continue: false
         receiver: ntfy
+      # Blackbox internal probes (blackbox-exporter/): probe_success == 0
+      # for 3m, or the exporter itself unscrapeable for 5m.
+      - matchers:
+          - alertname =~ "BlackboxProbeFailed|BlackboxExporterDown"
+          - severity = "critical"
+        continue: false
+        receiver: ntfy
       - matchers:
           - alertname =~ "NodeFilesystemSpaceFillingUp|KubeletDown|KubeAPIDown|KubePersistentVolumeFillingUp|KubePersistentVolumeHighUsage"
           - severity = "critical"

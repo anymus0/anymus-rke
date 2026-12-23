@@ -57,6 +57,18 @@ spec:
       ports:
         - protocol: TCP
           port: 4000
+    # Blackbox exporter (namespace vm): internal probe of litellm
+    # Service DNS (blackbox-internal VMProbe).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vm
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: blackbox-exporter
+      ports:
+        - protocol: TCP
+          port: 4000
   egress:
     # DNS
     - to:
