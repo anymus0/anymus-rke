@@ -64,6 +64,18 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
+    # Blackbox exporter (namespace vm): internal probe of mem0-server
+    # Service DNS (blackbox-internal VMProbe).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vm
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: blackbox-exporter
+      ports:
+        - protocol: TCP
+          port: 8000
   egress:
     # DNS
     - to:
@@ -108,6 +120,18 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: tailscale
+      ports:
+        - protocol: TCP
+          port: 3000
+    # Blackbox exporter (namespace vm): internal probe of mem0-dashboard
+    # Service DNS (blackbox-internal VMProbe).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vm
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: blackbox-exporter
       ports:
         - protocol: TCP
           port: 3000

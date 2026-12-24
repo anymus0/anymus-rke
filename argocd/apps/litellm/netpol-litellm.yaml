@@ -12,7 +12,7 @@
 #     (ExternalName), forwards to the two llama-servers on the PC
 #     (:8080 = RTX 5090 / cron, :8081 = RTX 3090 / mem0 + aux)
 #   - mem0 ns tcp:8080: TEI embeddings for the mem0-embed route
-#   - outbound 443 for the cloud fallback (api.deepseek.com, openrouter.ai)
+#   - outbound 443 for the cloud fallback (openrouter.ai)
 # No local Postgres/Redis egress, the proxy runs without a database.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -54,6 +54,18 @@ spec:
           podSelector:
             matchLabels:
               app: mem0-server
+      ports:
+        - protocol: TCP
+          port: 4000
+    # Blackbox exporter (namespace vm): internal probe of litellm
+    # Service DNS (blackbox-internal VMProbe).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vm
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: blackbox-exporter
       ports:
         - protocol: TCP
           port: 4000

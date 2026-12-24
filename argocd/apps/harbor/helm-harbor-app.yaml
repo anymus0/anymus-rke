@@ -21,20 +21,26 @@ spec:
     helm:
       releaseName: harbor
       valuesObject:
-        externalURL: https://harbor.anymus.pro
+        # Scheme matters: Harbor builds the registry token URL as <this scheme>://<request Host>.
+        # In-cluster clients speak plain HTTP, so this must stay http://.
+        externalURL: http://harbor.harbor.svc.cluster.local
 
-        # Expose Harbor via Ingress
+        # No public domain, no ingress-nginx:
+        #   pods (Jenkins)    -> harbor.harbor.svc.cluster.local:80
+        #   nodes (containerd) -> 127.0.0.1:30002 (node DNS cannot resolve *.svc; containerd
+        #                         allows plain HTTP only for loopback registries)
+        #   UI (tailnet)      -> harbor-ingress.yaml, straight to harbor-core / harbor-portal
+        # Loopback NodePorts need kube-proxy in iptables mode.
         expose:
-          type: ingress
+          type: nodePort
           tls:
             enabled: false
-          ingress:
-            hosts:
-              core: harbor.anymus.pro
-            className: "nginx"
-            annotations:
-              nginx.ingress.kubernetes.io/proxy-body-size: "0"
-              nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+          nodePort:
+            name: harbor
+            ports:
+              http:
+                port: 80
+                nodePort: 30002
 
         # HA Configuration - Enable multiple replicas for stateless components
         portal:

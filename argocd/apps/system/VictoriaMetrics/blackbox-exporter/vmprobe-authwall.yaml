@@ -1,0 +1,22 @@
+---
+# Auth-wall probes: tailscale-Ingress backends whose unauthenticated
+# response is 401/403, not a 200. The probe cannot authenticate, so the
+# auth wall answering IS the healthy state (module http_2xx_401_403).
+# Jenkins: allowAnonymousRead: false (helm-jenkins-app.yaml JCasC).
+# Harbor-core /v2/: registry API answers 401 unauthenticated.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: blackbox-authwall
+  namespace: vm
+spec:
+  jobName: blackbox-authwall
+  interval: 30s
+  module: http_2xx_401_403
+  vmProberSpec:
+    url: blackbox-exporter.vm.svc:9115
+  targets:
+    static:
+      targets:
+        - http://jenkins.jenkins.svc.cluster.local:8080/
+        - http://harbor-core.harbor.svc.cluster.local:80/v2/

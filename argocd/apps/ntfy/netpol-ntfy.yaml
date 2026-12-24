@@ -63,6 +63,18 @@ spec:
       ports:
         - protocol: TCP
           port: 2586
+    # Blackbox exporter (namespace vm): internal probe of ntfy Service
+    # DNS (blackbox-internal VMProbe). Pod port 2586, Service port 80.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vm
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: blackbox-exporter
+      ports:
+        - protocol: TCP
+          port: 2586
   egress:
     # DNS
     - to:
