@@ -8,10 +8,6 @@ spec:
   destination:
     server: "https://kubernetes.default.svc"
     namespace: hajogepesz
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
   source:
     chart: wordpress
     repoURL: registry-1.docker.io/bitnamicharts

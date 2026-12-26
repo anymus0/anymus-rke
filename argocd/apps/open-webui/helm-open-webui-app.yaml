@@ -30,8 +30,5 @@
 #     server: https://kubernetes.default.svc
 #     namespace: open-web-ui
 #   syncPolicy:
-#     automated:
-#       prune: true
-#       selfHeal: true
 #     syncOptions:
 #       - CreateNamespace=true

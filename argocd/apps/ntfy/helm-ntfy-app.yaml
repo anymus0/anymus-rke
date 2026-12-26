@@ -48,8 +48,5 @@ spec:
     server: https://kubernetes.default.svc
     namespace: ntfy
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
