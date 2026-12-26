@@ -32,9 +32,6 @@ spec:
       targetRevision: main
       path: deploy/manifests
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

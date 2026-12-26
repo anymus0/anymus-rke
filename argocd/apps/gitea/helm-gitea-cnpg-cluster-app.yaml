@@ -15,10 +15,6 @@ spec:
   destination:
     server: "https://kubernetes.default.svc"
     namespace: gitea
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
   source:
     path: charts/cluster
     repoURL: https://github.com/cloudnative-pg/charts.git

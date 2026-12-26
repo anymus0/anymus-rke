@@ -30,9 +30,6 @@ spec:
     server: https://kubernetes.default.svc
     namespace: tailscale
   syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true   # needed for CRD management
