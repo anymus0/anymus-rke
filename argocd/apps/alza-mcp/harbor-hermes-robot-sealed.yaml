@@ -1,0 +1,16 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  creationTimestamp: null
+  name: harbor-hermes-robot
+  namespace: hermes
+spec:
+  encryptedData:
+    .dockerconfigjson: AgCVyRT9OuehcvipEciWkGe9l93pTY1yi0276QXQe6JN8MLFlni8aytgT3aIyI+qsV+SwdNJJ0g1wH4OqTpT92J5enwmAgUPlKWOdsL1o72V3tsVlLDYkhZDclqaR9t9CA8b4vm9V5PYOCp/2dVsrFS11b0bwDWRxEF5QnkrGlXNX7D0CpPTcL/fVtlGlyhORqtx6fVWz2var0AoXex/5aywmIJU4dHxvuKR1JfD2PMQJVmxESg/u5Xdcje4J2xij9E0GVyi0IbXGl0XcBxENYNZ/4QfYP9as1kUtisx+8QpUz/7LhjEfUztXZT6nnCZh9J9is03ckAlZj4owZIeJzCWZCPRuWjzD+L2oIKwvd8P65hS5mQm3qPQtvr7bSZXSFmhdKwKxzAVA5iCL7DFr3vZwOO2oha15Gb//Afktlh0G/O99We4kBB4meQTx9pthWy+JNOt/+e0nBGq6UAukcQzYUwPUVVAgcS7vQASENSueDE9LpyusosQnSh9XxS1cbaqbuVxLA1itAqPlRwHJOvr48cALd6qj2jAqT9CzC3KXCPmkCEQsPudb7iIqFYzvNO/UlYQNILiL2Xo6aWz82yTRUA7RH6o/YaCMinIjzbkRkn+QY5DqHH+i2X71ICL82URoPTS03UtNS0CH7cD0klrKWbJZUtBuIhKFt6BuTbS8rCtaayndG8R9+QzM1AG+u+QA27tvdB7A1CLnudzZSvKL6+6Qctz69y2aLc0haPlX5JptIPR5Vp7cNHtSQxFJB/1ug1EoJsM1x0D7/DzN0fflNxTGHHqGsUmnqA3f0Fj9EzMiu2WSUxZ/t47U6/oefBkKzjZQP5NjUcNtk4FtL2x6OmBxFqzPjFY0srHGsPh/O2P5BoymCiAH7ZOswuVLiA7ise+3tIoAmDgZz6hkD+8RkETD7p1zCg7HZwv+4OT3QAX4y7gsp5BWb+qqBstOgPg
+  template:
+    metadata:
+      creationTimestamp: null
+      name: harbor-hermes-robot
+      namespace: hermes
+    type: kubernetes.io/dockerconfigjson
