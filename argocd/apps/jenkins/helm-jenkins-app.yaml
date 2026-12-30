@@ -66,6 +66,16 @@ spec:
               keyName: username
             - name: hermes-config-github-jenkins-creds
               keyName: password
+            # Gitea (in-cluster) credentials for hermes/* repos: the
+            # hermes-lib global library and the ALZA-MCP job. Secret is
+            # a read-only (read:repository) Gitea token for user hermes.
+            # PRE-MERGE: create the token and seal it as
+            # gitea-hermes-jenkins-creds in namespace jenkins (see the
+            # header comment on the credentials block below).
+            - name: gitea-hermes-jenkins-creds
+              keyName: username
+            - name: gitea-hermes-jenkins-creds
+              keyName: password
             # hermes harbor
             - name: harbor-hermes-robot
               keyName: username
@@ -140,6 +150,21 @@ spec:
                               username: "${hermes-config-github-jenkins-creds-username}"
                               password: "${hermes-config-github-jenkins-creds-password}"
 
+                          # Gitea (in-cluster) read-only credentials for
+                          # hermes/* repos. PRE-MERGE, run once:
+                          #   kubectl -n jenkins create secret generic
+                          #     gitea-hermes-jenkins-creds --from-literal=username=hermes
+                          #     --from-literal=password=<read-only Gitea PAT> --dry-run=client -o yaml \
+                          #     | kubeseal --namespace jenkins > argocd/apps/jenkins/gitea-hermes-jenkins-creds-sealed-secret.yaml
+                          # then commit that file. The PAT needs only
+                          # read:repository; never reuse GITEA_TOKEN here.
+                          - usernamePassword:
+                              id: "gitea-hermes-jenkins-creds"
+                              description: "Gitea read-only credentials (hermes/* repos)"
+                              scope: GLOBAL
+                              username: "${gitea-hermes-jenkins-creds-username}"
+                              password: "${gitea-hermes-jenkins-creds-password}"
+
                           - usernamePassword:
                               id: "harbor-robot-hermes"
                               description: "Harbor robot (hermes project, push+pull)"
@@ -190,6 +215,27 @@ spec:
                               secret: "${hermes-jenkins-creds-dashboard-secret}"
 
               # -------------------------------------------------------
+              # Global pipeline library: hermes/jenkins-lib (Gitea).
+              # Shared Docker service builds: dockerServicePod,
+              # harborConfig, buildHarborImage, assertTagBumped.
+              # Fetched over the in-cluster HTTP Service only.
+              # -------------------------------------------------------
+              globalLibraries: |
+                globalLibraries:
+                  libraries:
+                    - name: "hermes-lib"
+                      retriever:
+                        modernSCM:
+                          scm:
+                            git:
+                              remote: "http://gitea-http.gitea.svc.cluster.local:3000/hermes/jenkins-lib.git"
+                              credentialsId: "gitea-hermes-jenkins-creds"
+                          branchesToBuild: ["*/main"]
+                      defaultVersion: "main"
+                      implicit: false
+                      allowInsecureProtocol: true
+
+              # -------------------------------------------------------
               # OPENCLAW-DEPLOY multibranch pipeline job
               # -------------------------------------------------------
               jobs: |
@@ -213,6 +259,30 @@ spec:
                         }
                         triggers {
                           githubPush()
+                        }
+                      }
+                  # alza-mcp image CI (Gitea hermes/alza-mcp). Uses the
+                  # hermes-lib global library; pollSCM because Gitea push
+                  # webhooks are not wired into Jenkins.
+                  - script: |
+                      pipelineJob('ALZA-MCP') {
+                        definition {
+                          cpsScm {
+                            scm {
+                              git {
+                                remote {
+                                  url('http://gitea-http.gitea.svc.cluster.local:3000/hermes/alza-mcp.git')
+                                  credentials('gitea-hermes-jenkins-creds')
+                                }
+                                branches('*/main')
+                              }
+                            }
+                            scriptPath('Jenkinsfile')
+                            lightweight(true)
+                          }
+                        }
+                        triggers {
+                          pollSCM('H/5 * * * *')
                         }
                       }
 

@@ -1,0 +1,85 @@
+# alza-mcp: unofficial Alza catalog MCP server (lukabudik/alza-mcp-community,
+# pinned git tag v0.6.1). Image is built by Gitea repo hermes/alza-mcp with
+# the shared hermes/jenkins-lib; this repo only deploys it. hermes-config
+# holds only the client registration (mcp_servers.alza).
+#
+# Catalog-only: HTTP mode locks auth/account/basket/checkout toolsets
+# unless ALZA_HTTP_ENABLE_ACCOUNT=1, which is deliberately not set. No
+# secrets, no PVC, single replica (catalog mode shares one browser).
+#
+# Pre-merge action (needs kubeseal, not available in the sandbox): the
+# Harbor pull secret exists only in namespace hermes. Create the copy:
+#   kubectl -n hermes get secret harbor-hermes-robot -o yaml \
+#     | kubeseal --namespace alza-mcp > argocd/apps/alza-mcp/harbor-hermes-robot-sealed.yaml
+# The file is intentionally absent until then; the Deployment references
+# imagePullSecrets harbor-hermes-robot and will ImagePullBackOff without it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alza-mcp
+  namespace: alza-mcp
+  labels:
+    app.kubernetes.io/name: alza-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alza-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alza-mcp
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 10000
+        runAsGroup: 10000
+        fsGroup: 10000
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      imagePullSecrets:
+        - name: harbor-hermes-robot
+      containers:
+        - name: alza-mcp
+          image: 127.0.0.1:30002/hermes/alza-mcp:1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: mcp
+              containerPort: 8790
+          env:
+            - name: ALZA_TRANSPORT
+              value: "http"
+            - name: ALZA_HTTP_HOST
+              value: "0.0.0.0"
+            - name: ALZA_HTTP_PORT
+              value: "8790"
+            - name: ALZA_HTTP_ALLOWED_HOSTS
+              value: "alza-mcp.alza-mcp.svc.cluster.local,127.0.0.1,localhost"
+            - name: ALZA_BASE_URL
+              value: "https://www.alza.hu"
+            - name: ALZA_HTTP_REQUEST_TIMEOUT_MS
+              value: "60000"
+            - name: ALZA_HTTP_SESSION_IDLE_MS
+              value: "1800000"
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 2Gi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: mcp }
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: { path: /healthz, port: mcp }
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
