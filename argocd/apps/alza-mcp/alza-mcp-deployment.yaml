@@ -69,12 +69,25 @@ spec:
           resources:
             requests: { cpu: 250m, memory: 512Mi }
             limits: { cpu: "1", memory: 2Gi }
+          # /healthz exists, but the app checks the Host header against
+          # ALZA_HTTP_ALLOWED_HOSTS before routing (DNS-rebinding guard, see
+          # src/http.ts). Kubelet probes the pod IP, so an unqualified probe
+          # gets 403 and the pod never goes Ready; an explicit 127.0.0.1 Host
+          # header makes the probe match the allowlist.
           readinessProbe:
-            httpGet: { path: /healthz, port: mcp }
+            httpGet:
+              path: /healthz
+              port: mcp
+              httpHeaders:
+                - { name: Host, value: "127.0.0.1" }
             initialDelaySeconds: 5
             periodSeconds: 15
           livenessProbe:
-            httpGet: { path: /healthz, port: mcp }
+            httpGet:
+              path: /healthz
+              port: mcp
+              httpHeaders:
+                - { name: Host, value: "127.0.0.1" }
             initialDelaySeconds: 20
             periodSeconds: 30
           securityContext:
