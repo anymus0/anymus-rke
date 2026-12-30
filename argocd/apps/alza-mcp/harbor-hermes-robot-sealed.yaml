@@ -1,0 +1,16 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  creationTimestamp: null
+  name: harbor-hermes-robot
+  namespace: alza-mcp
+spec:
+  encryptedData:
+    .dockerconfigjson: AgAVZPeJW+UbIj8c6uPLOAVpemrOh1eMPjUjm8kVluQrVC3+Zm+57mcCogOkIsey1g8/WPFkeWTxglZfrhZWGXDxEnZdAt/MoIRazvQxO875NxvOtqAdHyV+6uzKKN+0r0ZgU3gQDcc1aZsGrsvGLu1FlbbtrJdoiefZj68NcXZXI/w4/7bViIn3z71TYnfIjB+EFbisDp6n4Z48oOo5+NENlWBFm/777ue2AmHjMfoqpAdTFJ4Yf/inNU2t1TtcjnEbwRZ360YZMkRtgy1sjrEhoz6tRAw1g/ZrGKGA8nh8bCdGhJysjQq6s7p2uJdmDcr7t0cOpdtY7WNq+upw8xRh6taHGNq35is+ON270ijGklllKmRp4lvmkx3EooHEocepuNcS5Rct1HvCjw66B/Hab6IdlNFo+KfOJzM9VmWGkYa/MXRtiPutCf6258eCi8aM9USgt5sJ09N4pOCgqr9lxsADDMYDjBQG4fhFO0zPwahgV2iwTUks8Ms11DGaSZr7I4InbNRPzWYOSuhJOMdWFox+47lbVjyTCPEVIR0M7wYVZ3y8viGHh1gCXaELCYW9PGmuGEuFtnbkbLy6PifnbTT3NO1VCv39CgXXoBzvh2FIDhhj5Y/HqZqQl1f1tpnG4t/rLUMVWZizRP7dCegMilzdU/Q96Qoh2KQ419HEoIFzrIiilsGhDfVUcCtZPWihJ+CIokDIfbugLYC9tCSyHSR0upuWuZLDExFcBGsfTqdQBuihTfRe9rXvcGeli3tXg7nB/xKg/LprJYLuH/s+uckV0847Ii/pGKnmGqtIheg+4uaZUKrl+shzgk7K6e8TOFBitBkNlar33agBtvkvWq/zobVAvphLA1vkkDjg95qKt6Vjgk/gt+TBeakvPrxgB1MF5D6UXeG6pAWP+YElCx5FXs5TbvlwT4Bx6Gm8t4bw9UXIXmEgiTPp2Dhmo3YK
+  template:
+    metadata:
+      creationTimestamp: null
+      name: harbor-hermes-robot
+      namespace: alza-mcp
+    type: kubernetes.io/dockerconfigjson
