@@ -288,7 +288,7 @@ spec:
                           }
                         }
                         triggers {
-                          pollSCM('H/5 * * * *')
+                          scm('H/5 * * * *')
                         }
                       }
 
