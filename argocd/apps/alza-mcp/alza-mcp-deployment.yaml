@@ -8,9 +8,13 @@
 # secrets, no PVC, single replica (catalog mode shares one browser).
 #
 # Pre-merge action (needs kubeseal, not available in the sandbox): the
-# Harbor pull secret exists only in namespace hermes. Create the copy:
-#   kubectl -n hermes get secret harbor-hermes-robot -o yaml \
-#     | kubeseal --namespace alza-mcp > argocd/apps/alza-mcp/harbor-hermes-robot-sealed.yaml
+# Harbor pull secret exists only in namespace hermes. kubeseal seals with
+# the namespace carried by the input Secret (a --namespace flag does not
+# retarget it), so rewrite it before sealing:
+#   kubectl -n hermes get secret harbor-hermes-robot -o json \
+#     | jq '.metadata.namespace="alza-mcp" | del(.metadata.uid,.metadata.resourceVersion,.metadata.creationTimestamp)' \
+#     | kubeseal --controller-name sealed-secrets --controller-namespace kubeseal -o yaml \
+#     > argocd/apps/alza-mcp/harbor-hermes-robot-sealed.yaml
 # The file is intentionally absent until then; the Deployment references
 # imagePullSecrets harbor-hermes-robot and will ImagePullBackOff without it.
 apiVersion: apps/v1
