@@ -46,7 +46,7 @@ spec:
         - name: harbor-hermes-robot
       containers:
         - name: alza-mcp
-          image: 127.0.0.1:30002/hermes/alza-mcp:2
+          image: 127.0.0.1:30002/hermes/alza-mcp:3
           imagePullPolicy: IfNotPresent
           ports:
             - name: mcp
