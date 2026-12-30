@@ -219,21 +219,27 @@ spec:
               # Shared Docker service builds: dockerServicePod,
               # harborConfig, buildHarborImage, assertTagBumped.
               # Fetched over the in-cluster HTTP Service only.
+              # JCasC has no top-level globalLibraries root: the
+              # GlobalLibraries GlobalConfiguration is configured under
+              # the `unclassified` category. The library itself has no
+              # allowInsecureProtocol key; the branch trait provides the
+              # refspec the retriever needs to resolve `main`.
               # -------------------------------------------------------
               globalLibraries: |
-                globalLibraries:
-                  libraries:
-                    - name: "hermes-lib"
-                      retriever:
-                        modernSCM:
-                          scm:
-                            git:
-                              remote: "http://gitea-http.gitea.svc.cluster.local:3000/hermes/jenkins-lib.git"
-                              credentialsId: "gitea-hermes-jenkins-creds"
-                          branchesToBuild: ["*/main"]
-                      defaultVersion: "main"
-                      implicit: false
-                      allowInsecureProtocol: true
+                unclassified:
+                  globalLibraries:
+                    libraries:
+                      - name: "hermes-lib"
+                        retriever:
+                          modernSCM:
+                            scm:
+                              git:
+                                remote: "http://gitea-http.gitea.svc.cluster.local:3000/hermes/jenkins-lib.git"
+                                credentialsId: "gitea-hermes-jenkins-creds"
+                                traits:
+                                  - gitBranchDiscovery
+                        defaultVersion: "main"
+                        implicit: false
 
               # -------------------------------------------------------
               # OPENCLAW-DEPLOY multibranch pipeline job
