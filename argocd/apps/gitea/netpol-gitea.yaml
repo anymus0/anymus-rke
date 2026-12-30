@@ -6,8 +6,8 @@
 # `hermes`, app.kubernetes.io/instance=hermes) also reaches Gitea directly
 # in-cluster on :3000 (same pattern as mem0/ntfy); egress half lives in
 # hermes-config deploy/values.yaml -> ns gitea, both halves must land together.
-# The Jenkins controller (namespace `jenkins`) reaches :3000 the same way
-# for the hermes-lib global library and the ALZA-MCP job.
+# The Jenkins namespace (`jenkins`: controller and agent pods) reaches :3000
+# the same way for the hermes-lib global library and the ALZA-MCP job.
 # Egress: DNS, the CNPG Postgres pod (:5432, same namespace) and the external
 # Valkey pod (:6379, same namespace). No outbound 443: webhooks, git mirrors,
 # Gitea Actions runners and SMTP are not enabled yet — add an
@@ -74,16 +74,14 @@ spec:
       ports:
         - protocol: TCP
           port: 3000
-    # Jenkins controller pod (namespace jenkins): the hermes-lib global
-    # pipeline library and the ALZA-MCP job clone hermes/* repos from the
-    # in-cluster HTTP Service. Jenkins has no egress policy of its own.
+    # Jenkins namespace (controller + kubernetes-plugin agent pods): the
+    # hermes-lib global library and the ALZA-MCP job clone hermes/* repos
+    # from the in-cluster HTTP Service. Namespace-wide: agent pods carry no
+    # controller label. Jenkins has no egress policy of its own.
     - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: jenkins
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/instance: jenkins
       ports:
         - protocol: TCP
           port: 3000
