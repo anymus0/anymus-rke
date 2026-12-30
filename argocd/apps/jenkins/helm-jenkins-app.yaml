@@ -54,14 +54,10 @@ spec:
           # -------------------------------------------------------
           # Mount GitHub secret so JCasC can interpolate it.
           # Convention: ${<secret-name>-<keyName>}
-          # → ${openclaw-config-github-jenkins-creds-username}
-          # → ${openclaw-config-github-jenkins-creds-password}
+          # → ${hermes-config-github-jenkins-creds-username}
+          # → ${hermes-config-github-jenkins-creds-password}
           # -------------------------------------------------------
           additionalExistingSecrets:
-            - name: openclaw-config-github-jenkins-creds
-              keyName: username
-            - name: openclaw-config-github-jenkins-creds
-              keyName: password
             - name: hermes-config-github-jenkins-creds
               keyName: username
             - name: hermes-config-github-jenkins-creds
@@ -137,12 +133,6 @@ spec:
                   system:
                     domainCredentials:
                       - credentials:
-                          - usernamePassword:
-                              id: "openclaw-config-github-jenkins-creds"
-                              description: "GitHub credentials for private repo"
-                              scope: GLOBAL
-                              username: "${openclaw-config-github-jenkins-creds-username}"
-                              password: "${openclaw-config-github-jenkins-creds-password}"
                           - usernamePassword:
                               id: "hermes-config-github-jenkins-creds"
                               description: "GitHub credentials for private repo"
@@ -242,7 +232,7 @@ spec:
                         implicit: false
 
               # -------------------------------------------------------
-              # OPENCLAW-DEPLOY multibranch pipeline job
+              # Pipeline jobs
               # -------------------------------------------------------
               jobs: |
                 jobs:
@@ -268,7 +258,7 @@ spec:
                         }
                       }
                   # alza-mcp image CI (Gitea hermes/alza-mcp). Uses the
-                  # hermes-lib global library; pollSCM because Gitea push
+                  # hermes-lib global library; SCM poll because Gitea push
                   # webhooks are not wired into Jenkins.
                   - script: |
                       pipelineJob('ALZA-MCP') {
